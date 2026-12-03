@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fiber Alignment Station</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a lab instrument, calm and exact; numbers first.
+   IDEA: the front panel of an automated optical test station.
+   PICTURE: the live stage map, the fiber walking in to find the light.
+   COLOUR and TYPE: graphite housing, white plot screens in grayscale, one infrared-red accent for "laser on". IBM Plex Sans; plots in Arial.
+   LAYOUT: map large on the left, readouts, power trace and controls on the right, run log below. */
+:root{color-scheme:light dark;--bg:light-dark(#e9ecef,#14171b);--panel:light-dark(#ffffff,#1d2228);--ink:light-dark(#111418,#e8ebee);--mute:light-dark(#5b6470,#9aa3ad);--line:light-dark(#cdd3da,#2e353d);--hot:#e5322d;--ok:light-dark(#11734b,#5fd39b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",Arial,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px);max-width:1320px;margin:0 auto}
+h1{font-size:clamp(28px,3.4vw,42px);line-height:1.08;margin:0 0 8px;font-weight:600;text-wrap:balance}
+.lede{color:var(--mute);max-width:70ch;margin:0}
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;margin-top:20px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card h2{font-size:16px;font-weight:600;margin:0 0 10px;display:flex;align-items:center;gap:10px}
+.fig{position:relative;background:#fff;border-radius:6px}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+#mapbox{aspect-ratio:1.13/1}#tracebox{height:190px}
+.read{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.cell{border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.cell b{display:block;font-size:13px;font-weight:500;color:var(--mute)}
+.cell span{font-size:clamp(20px,2.2vw,26px);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cell.big{grid-column:span 3;display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.cell.big .num{font-size:clamp(34px,4.4vw,52px);line-height:1}
+.phase{font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px;border:1px solid var(--line);white-space:nowrap}
+.cell .phase{font-size:13px;font-weight:600}.phase.run{border-color:var(--hot);color:var(--hot)}.phase.done{border-color:var(--ok);color:var(--ok)}
+.led{width:10px;height:10px;border-radius:50%;background:var(--line);flex:none}.led.on{background:var(--hot);box-shadow:0 0 10px var(--hot)}
+.ctrl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px}
+@media(max-width:520px){.ctrl{grid-template-columns:minmax(0,1fr)}.read{grid-template-columns:repeat(2,minmax(0,1fr))}.cell.big{grid-column:span 2}}
+label{font-size:14px;display:grid;gap:2px}label output{float:right;font-variant-numeric:tabular-nums;color:var(--mute)}
+input[type=range]{width:100%;accent-color:var(--hot);height:30px}
+select{font:inherit;font-size:16px;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-height:44px}
+.chk{display:flex;align-items:center;gap:8px;min-height:44px}.chk input{width:20px;height:20px;accent-color:var(--hot)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+button{font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.pri{background:var(--hot);border-color:var(--hot);color:#fff}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+th{font-weight:500;color:var(--mute)}.scroll{overflow-x:auto}
+.try{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:12px}
+.try div{border-left:3px solid var(--hot);padding:2px 12px;font-size:15px}
+@media(prefers-reduced-motion:reduce){.led.on{box-shadow:none}}
+</style>
+</head>
+<body>
+<div class="band">
+  <p style="margin:0 0 14px"><a href="index.html#projects" style="color:var(--mute);font-size:15px">← Nishant Subedi · projects</a></p>
+  <h1>Automated fiber-to-chip alignment station</h1>
+  <p class="lede">A single-mode fiber starts somewhere off a chip's edge coupler with no light getting through. Press Start and watch the station search for first light, climb to the peak, and hold it while the part drifts. Everything is simulated: a Gaussian mode-overlap model, a motorized stage with backlash and noise, and a noisy power meter.</p>
+
+  <div class="grid">
+    <div class="card">
+      <h2><span class="led" id="led"></span>Top view of the chip facet</h2>
+      <div class="fig" id="mapbox"><canvas id="map"></canvas></div>
+      <p class="note">Dark is where light couples into the waveguide. Filled circle: where the fiber really is. Cross: where the controller thinks it is. They separate when backlash eats motion.</p>
+      <h2 style="margin-top:16px">Side view</h2>
+      <svg viewBox="0 0 600 170" role="img" aria-label="Side view: fiber, 5 micrometre gap, chip edge coupler" style="width:100%;height:auto;display:block">
+        <defs><linearGradient id="beam" x1="0" x2="1"><stop offset="0" stop-color="#e5322d" stop-opacity=".85"/><stop offset="1" stop-color="#e5322d" stop-opacity=".35"/></linearGradient>
+        <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9e2ea"/><stop offset=".5" stop-color="#f6f9fb"/><stop offset="1" stop-color="#c3ced8"/></linearGradient></defs>
+        <rect x="20" y="58" width="250" height="54" rx="4" fill="url(#glass)" stroke="currentColor" stroke-width="1.2"/>
+        <rect x="20" y="80" width="250" height="10" fill="#e5322d" opacity=".9"/>
+        <path d="M270 80 L330 74 L330 96 L270 90 Z" fill="url(#beam)"/>
+        <rect x="330" y="60" width="250" height="90" fill="#8a96a3" stroke="currentColor" stroke-width="1.2"/>
+        <rect x="330" y="78" width="250" height="14" fill="#5b6470"/>
+        <rect x="330" y="80" width="250" height="10" fill="#e5322d" opacity=".55"/>
+        <path d="M270 46 V36 M330 46 V36 M270 41 H330" stroke="currentColor" stroke-width="1.2" fill="none"/>
+        <text x="300" y="30" text-anchor="middle" font-size="14" fill="currentColor">5 µm gap</text>
+        <text x="20" y="134" font-size="14" fill="currentColor">Single-mode fiber, 9.2 µm mode, 1310 nm</text>
+        <text x="580" y="168" text-anchor="end" font-size="14" fill="currentColor">Chip with edge coupler, 7 µm mode</text>
+        <text x="20" y="48" font-size="14" fill="currentColor">Stage moves the fiber in x and y</text>
+      </svg>
+    </div>
+
+    <div style="display:grid;gap:18px">
+      <div class="card">
+        <div class="read">
+          <div class="cell big"><div><b>Power meter</b><span class="num" id="rPct">0.0%</span></div><div style="text-align:right"><span class="phase" id="phase">Idle</span><b id="rDbm" style="margin-top:6px">-60.0 dBm</b></div></div>
+          <div class="cell"><b>Excess loss</b><span id="rEx">–</span></div>
+          <div class="cell"><b>True offset</b><span id="rOff">–</span></div>
+          <div class="cell"><b>Time, moves</b><span id="rTime">0 s · 0</span></div>
+        </div>
+        <div class="fig" id="tracebox" style="margin-top:12px"><canvas id="trace"></canvas></div>
+      </div>
+
+      <div class="card">
+        <h2>Station settings</h2>
+        <div class="ctrl">
+          <label>Alignment method<select id="method"><option value="hc">Spiral + hill-climb</option><option value="rf">Spiral + raster fit</option></select></label>
+          <label>Speed <output id="oSpeed"></output><input type="range" id="speed" min="1" max="40" value="6"></label>
+          <label>Backlash <output id="oBack"></output><input type="range" id="back" min="0" max="1" step="0.05" value="0.3"></label>
+          <label>Stage noise <output id="oSn"></output><input type="range" id="sn" min="0" max="0.1" step="0.005" value="0.02"></label>
+          <label>Drift <output id="oDr"></output><input type="range" id="dr" min="0" max="3" step="0.05" value="0.36"></label>
+          <label>Meter noise <output id="oMn"></output><input type="range" id="mn" min="0" max="3" step="0.1" value="0.5"></label>
+          <div class="chk"><input type="checkbox" id="comp" checked><label for="comp" style="display:inline">Backlash compensation</label></div>
+        </div>
+        <div class="btns">
+          <button class="pri" id="bStart">Start</button>
+          <button id="bNew">New start point</button>
+          <button id="bPeak">Re-peak now</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:18px">
+    <h2>Run log <button id="bCopy" style="margin-left:auto;min-height:36px;font-size:14px">Copy CSV</button></h2>
+    <div class="scroll"><table><thead><tr><th>Device ID</th><th>Method</th><th>Backlash (µm)</th><th>Comp.</th><th>Drift (µm/min)</th><th>Excess loss (dB)</th><th>Offset (µm)</th><th>Time (s)</th><th>Moves</th></tr></thead><tbody id="log"><tr><td colspan="9" style="text-align:left;color:var(--mute)">Finished alignments appear here, each with a device ID and its test conditions.</td></tr></tbody></table></div>
+    <div class="try">
+      <div><b>Turn compensation off</b> with backlash at 0.6 µm. The cross and the dot stop agreeing and the final loss gets worse.</div>
+      <div><b>Let it sit after it finishes.</b> Drift walks the waveguide away and the power trace sags. Press Re-peak to win it back.</div>
+      <div><b>Compare methods.</b> Hill-climb walks uphill one step at a time; raster fit maps a grid and fits the peak in one go.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+// ---------- coupling model (same closed form as fiberalign/coupling.py, gap fixed at 5 um)
+const LAM=1.31,K=2*Math.PI/LAM,WF=4.6,WC=3.5,GAP=5;
+const zr=Math.PI*WF*WF/LAM,dd=GAP*GAP+zr*zr,ar=K*zr/(2*dd),ai=K*GAP/(2*dd),a2=1/(WC*WC);
+const Ar=ar+a2,Ai=ai,Am=Math.hypot(Ar,Ai),logN2=0.5*Math.log(Math.PI/(2*a2));
+function e1(o){const br=2*ar*o,bi=2*ai*o,Br=br*br-bi*bi,Bi=2*br*bi,re=(Br*Ar+Bi*Ai)/(4*Am*Am),rc=-ar*o*o;
+  return Math.exp(2*rc+Math.log(Math.PI/Am)+2*re-(2*rc+0.5*Math.log(Math.PI/(2*ar))+(2*br)**2/(8*ar))-logN2)}
+const eta=(dx,dy)=>e1(dx)*e1(dy), lossDb=e=>-10*Math.log10(Math.max(e,1e-30)), IDEAL=lossDb(eta(0,0));
+
+// ---------- simulated hardware
+let seed=7;const rnd=()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const gauss=()=>Math.sqrt(-2*Math.log(1-rnd()))*Math.cos(2*Math.PI*rnd());
+const $=id=>document.getElementById(id);
+const P={back:0.3,sn:0.02,dr:0.36,mn:0.005,comp:true};
+const W0=25;let S;
+function newStation(){const a=rnd()*2*Math.PI,r=10+rnd()*10;
+  S={t:0,cmd:{x:W0+r*Math.cos(a),y:W0+r*Math.sin(a)},dir:{x:0,y:0},moves:0,drift:{x:0,y:0},walk:{x:0,y:0},tl:0,path:[],trace:[],phase:"Idle",done:false};
+  S.tru={...S.cmd};S.path.push([S.cmd.x,S.cmd.y]);}
+function advance(dt){S.t+=dt;const v=P.dr/60/Math.SQRT2;S.drift.x+=v*dt;S.drift.y+=0.66*v*dt;S.walk.x+=0.01*Math.sqrt(dt)*gauss();S.walk.y+=0.01*Math.sqrt(dt)*gauss();}
+const wg=()=>({x:W0+S.drift.x+S.walk.x,y:W0+S.drift.y+S.walk.y});
+function moveAbs(ax,target){target=Math.round(target/0.05)*0.05;const d=target-S.cmd[ax];if(!d)return;const s=Math.sign(d);let act=d;
+  if(S.dir[ax]&&s!==S.dir[ax])act-=s*Math.min(P.back,Math.abs(d));S.dir[ax]=s;S.cmd[ax]=target;S.tru[ax]+=act+P.sn*gauss();
+  advance(0.05+Math.abs(d)/1000);S.moves++;S.path.push([S.cmd.x,S.cmd.y]);}
+const trueEta=()=>{const w=wg();return eta(S.tru.x-w.x,S.tru.y-w.y)};
+function readMw(){advance(0.02);const p=trueEta()*(1+P.mn*gauss())+Math.abs(1e-6*gauss());S.last=Math.max(p,1e-9);S.trace.push([S.t,S.last]);return S.last}
+
+// ---------- alignment routines: generators that yield after every move or reading
+function* avg(n,out){let s=0;for(let i=0;i<n;i++){s+=readMw();yield}out.v=s/n}
+function* spiral(){S.phase="Spiral search";const thr=1e-4,x0=S.cmd.x,y0=S.cmd.y;readMw();yield;if(S.last>thr)return;
+  const D=[[1,0],[0,1],[-1,0],[0,-1]];let x=0,y=0,leg=1,d=0;
+  while(leg<=40){for(let k=0;k<2;k++){const[dx,dy]=D[d%4];for(let i=0;i<leg;i++){x+=dx;y+=dy;moveAbs("x",x0+2*x);moveAbs("y",y0+2*y);yield;readMw();yield;if(S.last>thr)return}d++}leg++}}
+function* approach(ax,v){if(P.comp){moveAbs(ax,v-1);yield}moveAbs(ax,v);yield}
+function* hill(){S.phase="Hill-climb";const o={};yield* avg(3,o);let best=o.v,step=2,it=0;
+  while(step>=0.05-1e-9&&it++<60){let imp=false;
+    for(const ax of["x","y"]){let here=S.cmd[ax];for(const tr of[here+step,here-step]){moveAbs(ax,tr);yield;yield* avg(3,o);if(o.v>best*1.01){best=o.v;here=tr;imp=true}}
+      yield* approach(ax,here);yield* avg(3,o);best=o.v}
+    if(!imp)step/=2}
+  S.phase="Peak fit";for(const ax of["x","y"]){const c=S.cmd[ax],h=0.6,lp=[];
+    for(const v of[c-h,c,c+h]){yield* approach(ax,v);yield* avg(3,o);lp.push(Math.log(o.v))}
+    const den=lp[0]-2*lp[1]+lp[2];const sh=den<0?Math.max(-h,Math.min(h,0.5*h*(lp[0]-lp[2])/den)):0;yield* approach(ax,c+sh)}}
+function solve(A,b){const n=b.length;for(let i=0;i<n;i++){let m=i;for(let r=i+1;r<n;r++)if(Math.abs(A[r][i])>Math.abs(A[m][i]))m=r;[A[i],A[m]]=[A[m],A[i]];[b[i],b[m]]=[b[m],b[i]];
+  for(let r=i+1;r<n;r++){const f=A[r][i]/A[i][i];for(let c=i;c<n;c++)A[r][c]-=f*A[i][c];b[r]-=f*b[i]}}
+  const x=Array(n).fill(0);for(let i=n-1;i>=0;i--){let s=b[i];for(let c=i+1;c<n;c++)s-=A[i][c]*x[c];x[i]=s/A[i][i]}return x}
+function* raster(span,n,label){S.phase=label;const xc=S.cmd.x,yc=S.cmd.y,pts=[];let pmax=0,bx=xc,by=yc;
+  for(let j=0;j<n;j++){const y=yc-span/2+span*j/(n-1);moveAbs("y",y);moveAbs("x",xc-span/2-1);yield;
+    for(let i=0;i<n;i++){const x=xc-span/2+span*i/(n-1);moveAbs("x",x);yield;const p=readMw();yield;pts.push([x-xc,y-yc,p]);if(p>pmax){pmax=p;bx=x;by=y}}}
+  const A=[...Array(5)].map(()=>Array(5).fill(0)),b=Array(5).fill(0);
+  for(const[x,y,p]of pts)if(p>0.1*pmax){const r=[1,x,y,x*x,y*y];for(let i=0;i<5;i++){b[i]+=r[i]*Math.log(p);for(let k=0;k<5;k++)A[i][k]+=r[i]*r[k]}}
+  const c=solve(A,b);const px=c[3]<0?xc-c[1]/(2*c[3]):bx,py=c[4]<0?yc-c[2]/(2*c[4]):by;
+  yield* approach("x",px);yield* approach("y",py)}
+function* runAlign(full){S.done=false;S.t0=S.t;S.m0=S.moves;if(full)yield* spiral();
+  if($("method").value==="rf"&&full){yield* raster(24,9,"Coarse raster");yield* raster(4,7,"Fine raster fit")}else yield* hill();
+  S.done=true;S.phase="Holding";logRun()}
+
+// ---------- run log
+const runs=[];
+function logRun(){const w=wg();runs.push({id:"FA-SIM-"+String(runs.length+1).padStart(3,"0"),m:$("method").selectedOptions[0].text,b:P.back,c:P.comp?"on":"off",d:P.dr,
+  ex:lossDb(trueEta())-IDEAL,off:Math.hypot(S.tru.x-w.x,S.tru.y-w.y),t:S.t-S.t0,mv:S.moves-S.m0});
+  $("log").innerHTML=runs.slice().reverse().map(r=>`<tr><td>${r.id}</td><td>${r.m}</td><td>${r.b.toFixed(2)}</td><td>${r.c}</td><td>${r.d.toFixed(2)}</td><td>${r.ex.toFixed(3)}</td><td>${r.off.toFixed(2)}</td><td>${r.t.toFixed(1)}</td><td>${r.mv}</td></tr>`).join("")}
+$("bCopy").onclick=()=>{const csv="device_id,method,backlash_um,compensation,drift_um_per_min,excess_loss_db,offset_um,time_s,moves\n"+runs.map(r=>[r.id,r.m,r.b,r.c,r.d,r.ex.toFixed(4),r.off.toFixed(3),r.t.toFixed(2),r.mv].join(",")).join("\n");
+  navigator.clipboard.writeText(csv).then(()=>{$("bCopy").textContent="Copied"},()=>{$("bCopy").textContent="Copy blocked"});setTimeout(()=>$("bCopy").textContent="Copy CSV",1500)};
+
+// ---------- plots: Arial, ticks in, full border, grayscale, axes from zero
+const FONT="13px Arial";
+function setup(cv){const r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1;cv.width=r.width*dpr;cv.height=r.height*dpr;const g=cv.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);return[g,r.width,r.height]}
+function axes(g,x0,y0,w,h,xt,yt,xmax,ymax,xl,yl,fx=v=>v,fy=v=>v){g.strokeStyle="#000";g.lineWidth=1;g.strokeRect(x0,y0,w,h);g.fillStyle="#000";g.font=FONT;
+  g.textAlign="center";g.textBaseline="top";for(const v of xt){const X=x0+w*v/xmax;g.beginPath();g.moveTo(X,y0+h);g.lineTo(X,y0+h-5);g.moveTo(X,y0);g.lineTo(X,y0+5);g.stroke();g.fillText(fx(v),X,y0+h+4)}
+  g.textAlign="right";g.textBaseline="middle";for(const v of yt){const Y=y0+h-h*v/ymax;g.beginPath();g.moveTo(x0,Y);g.lineTo(x0+5,Y);g.moveTo(x0+w,Y);g.lineTo(x0+w-5,Y);g.stroke();g.fillText(fy(v),x0-5,Y)}
+  g.textAlign="center";g.textBaseline="bottom";g.fillText(xl,x0+w/2,y0+h+36);g.save();g.translate(x0-40,y0+h/2);g.rotate(-Math.PI/2);g.textBaseline="bottom";g.fillText(yl,0,0);g.restore()}
+// heat image of loss around a waveguide at the centre of a 100 um window
+const HM=document.createElement("canvas");HM.width=HM.height=400;{const g=HM.getContext("2d"),im=g.createImageData(400,400);
+  for(let j=0;j<400;j++)for(let i=0;i<400;i++){const L=Math.min(lossDb(eta((i-200)/4,(j-200)/4)),40),v=Math.round(Math.floor(L/4)*4/40*235+15),k=4*(j*400+i);im.data[k]=im.data[k+1]=im.data[k+2]=v;im.data[k+3]=255}g.putImageData(im,0,0)}
+function drawMap(){const[g,W,H]=setup($("map"));g.fillStyle="#fff";g.fillRect(0,0,W,H);
+  const cb=W<480?0:76,x0=52,y0=10,s=Math.min(W-x0-14-cb,H-y0-52),sc=s/50;
+  g.save();g.beginPath();g.rect(x0,y0,s,s);g.clip();g.fillStyle="rgb(250,250,250)";g.fillRect(x0,y0,s,s);const w=wg();
+  g.drawImage(HM,x0+(w.x-50)*sc,y0+s-(w.y+50)*sc,100*sc,100*sc);
+  const X=x=>x0+x*sc,Y=y=>y0+s-y*sc;
+  if(S.path.length>1){for(const[c,lw]of[["#fff",3],["#000",1.1]]){g.strokeStyle=c;g.lineWidth=lw;g.beginPath();S.path.forEach(([x,y],i)=>i?g.lineTo(X(x),Y(y)):g.moveTo(X(x),Y(y)));g.stroke()}}
+  g.strokeStyle="#000";g.lineWidth=1.5;g.beginPath();g.moveTo(X(S.cmd.x)-8,Y(S.cmd.y));g.lineTo(X(S.cmd.x)+8,Y(S.cmd.y));g.moveTo(X(S.cmd.x),Y(S.cmd.y)-8);g.lineTo(X(S.cmd.x),Y(S.cmd.y)+8);g.stroke();
+  g.fillStyle="#fff";g.beginPath();g.arc(X(S.tru.x),Y(S.tru.y),6,0,7);g.fill();g.stroke();g.restore();
+  axes(g,x0,y0,s,s,[0,10,20,30,40,50],[0,10,20,30,40,50],50,50,"Stage x (µm)","Stage y (µm)");
+  if(cb){const bx=x0+s+18,bw=14;for(let i=0;i<10;i++){const v=Math.round(i/10*235+15);g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(bx,y0+s-(i+1)*s/10,bw,s/10)}
+    g.strokeStyle="#000";g.strokeRect(bx,y0,bw,s);g.fillStyle="#000";g.textAlign="left";g.textBaseline="middle";g.font=FONT;
+    for(const v of[0,10,20,30,40]){const Y2=y0+s-s*v/40;g.beginPath();g.moveTo(bx+bw,Y2);g.lineTo(bx+bw-4,Y2);g.stroke();g.fillText(v,bx+bw+4,Y2)}
+    g.save();g.translate(bx+bw+30,y0+s/2);g.rotate(Math.PI/2);g.textAlign="center";g.textBaseline="bottom";g.fillText("Coupling loss (dB)",0,0);g.restore()}}
+function drawTrace(){const[g,W,H]=setup($("trace"));g.fillStyle="#fff";g.fillRect(0,0,W,H);const x0=60,y0=10,w=W-x0-14,h=H-y0-46;
+  const st=[4,10,20,40,100,200,400,1000,2000].find(v=>v*5>=S.t)||4000,tmax=st*5,xt=[...Array(6)].map((_,i)=>i*st);
+  g.save();g.beginPath();g.rect(x0,y0,w,h);g.clip();g.setLineDash([5,4]);g.strokeStyle="#777";g.beginPath();const yi=y0+h-h*eta(0,0);g.moveTo(x0,yi);g.lineTo(x0+w,yi);g.stroke();g.setLineDash([]);
+  g.strokeStyle="#000";g.lineWidth=1.4;g.beginPath();S.trace.forEach(([t,p],i)=>{const X=x0+w*t/tmax,Y=y0+h-h*Math.min(p,1);i?g.lineTo(X,Y):g.moveTo(X,Y)});g.stroke();g.restore();
+  axes(g,x0,y0,w,h,xt,[0,25,50,75,100],tmax,100,"Simulated time (s)","Coupled (%)",v=>Math.round(v))}
+
+// ---------- readouts, loop, controls
+function readouts(){const p=S.last||1e-9,w=wg(),led=$("led");$("rPct").textContent=(p*100).toFixed(1)+"%";$("rDbm").textContent=(10*Math.log10(p)).toFixed(1)+" dBm";
+  const lit=p>1e-4;$("rEx").textContent=lit?(lossDb(trueEta())-IDEAL).toFixed(3)+" dB":"no light";$("rOff").textContent=Math.hypot(S.tru.x-w.x,S.tru.y-w.y).toFixed(2)+" µm";
+  $("rTime").textContent=(S.t).toFixed(1)+" s · "+S.moves;const ph=$("phase");ph.textContent=S.phase;ph.className="phase "+(S.done?"done":gen?"run":"");led.className="led"+(running?" on":"")}
+let gen=null,running=false,last=performance.now(),holdAcc=0;
+function frame(now){const dt=Math.min(0.1,(now-last)/1000);last=now;const sp=+$("speed").value;
+  if(running){if(gen){for(let i=0;i<sp*2;i++){if(gen.next().done){gen=null;break}}}
+    else{holdAcc+=dt*sp*0.6;while(holdAcc>0.5){holdAcc-=0.5;advance(0.48);readMw()}}}
+  drawMap();drawTrace();readouts();requestAnimationFrame(frame)}
+function start(full){gen=runAlign(full);running=true;$("bStart").textContent="Pause"}
+$("bStart").onclick=()=>{if(!gen&&!S.done&&!running){start(true);return}running=!running;$("bStart").textContent=running?"Pause":"Resume"};
+$("bNew").onclick=()=>{newStation();gen=null;running=false;readMw();$("bStart").textContent="Start"};
+$("bPeak").onclick=()=>{if(S.last>1e-4){start(false)}else start(true)};
+const bind=(id,out,f,fmt)=>{const e=$(id),u=()=>{f(+e.value);$(out).textContent=fmt(+e.value)};e.oninput=u;u()};
+bind("speed","oSpeed",()=>{},v=>v+"x");bind("back","oBack",v=>P.back=v,v=>v.toFixed(2)+" µm");bind("sn","oSn",v=>P.sn=v,v=>v.toFixed(3)+" µm");
+bind("dr","oDr",v=>P.dr=v,v=>v.toFixed(2)+" µm/min");bind("mn","oMn",v=>P.mn=v/100,v=>v.toFixed(1)+"%");$("comp").onchange=e=>P.comp=e.target.checked;
+newStation();readMw();requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
